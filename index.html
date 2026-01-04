@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>ずんだもん S3 チャット</title>
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; }
+        #chat-area { border: 1px solid #ccc; padding: 10px; height: 300px; overflow-y: scroll; margin-bottom: 10px; }
+        .user { text-align: right; color: blue; }
+        .agent { text-align: left; color: green; }
+    </style>
+</head>
+<body>
+    <h1>ずんだもんとチャットするのだ！</h1>
+    <div id="chat-area"></div>
+    <input type="text" id="user-input" placeholder="質問を入力..." style="width: 80%;">
+    <button onclick="sendQuestion()">送信</button>
+    <p>（このWebページはテキスト表示のみ。音声は手動で再生ボタンを押す必要があります）</p>
+
+<script>
+    const chatArea = document.getElementById('chat-area');
+    const userInput = document.getElementById('user-input');
+    
+    // 💡 EC2のパブリックIPアドレスを指定してください！
+    const API_ENDPOINT = "http://ec2-13-231-88-250.ap-northeast-1.compute.amazonaws.com:8001/chat";
+    const RESET_ENDPOINT = "http://ec2-13-231-88-250.ap-northeast-1.compute.amazonaws.com:8001/reset";
+   
+    function addMessage(role, text, audioUrl = null) {
+        const p = document.createElement('p');
+        p.className = role;
+        p.textContent = (role === 'system' ? 'ずんだもん: ' : 'あなた: ') + text;
+        chatArea.appendChild(p);
+        chatArea.scrollTop = chatArea.scrollHeight;
+        
+        if (audioUrl) {
+            // 💡 URLが毎回異なるため、ブラウザはキャッシュを使用せず、最新のファイルを読み込みます
+            const audio = new Audio(audioUrl);
+            const button = document.createElement('button');
+            button.textContent = '🔊 再生';
+            button.onclick = () => audio.play();
+            p.appendChild(button);
+        }
+    }
+    
+    async function sendQuestion() {
+        const question = userInput.value.trim();
+        if (!question) return;
+
+        addMessage('user', question);
+        userInput.value = '';
+        
+        addMessage('system', '-> ずんだもんが音声合成中...'); // 読み込み中表示
+
+        try {
+            const response = await fetch(`${API_ENDPOINT}?prompt=${encodeURIComponent(question)}`, {
+                method: 'POST'
+            });
+
+            if (!response.ok) {
+                throw new Error(`API呼び出しエラー: ${response.status}`);
+            }
+
+            const data = await response.json();
+            
+            const assistantText = data.text;
+            const audioUrl = data.audio_url; // 💡 毎回異なるURLを取得
+
+            chatArea.lastChild.remove(); // 古い待機メッセージを削除
+
+            if (audioUrl) {
+                playAudio(data.audio_url); // 自動再生
+            }
+
+            // ずんだもんの応答と、新しく取得した音声URLで再生ボタンを表示
+            addMessage('system', assistantText, audioUrl); 
+
+        } catch (error) {
+            console.error(error);
+            addMessage('system', `🚨 エラー発生なのだ: ${error.message}`);
+        }
+    }
+
+    async function playAudio(audioUrl) {
+        const audio = new Audio(audioUrl);
+        try {
+            await audio.play();
+            console.log("自動再生に成功したのだ！");
+        } catch (err) {
+            console.log("自動再生がブロックされたのだ。再生ボタンをクリックしてほしいのだ。");
+        }
+    }
+    
+    // エンターキーで送信
+    userInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            sendQuestion();
+        }
+    });
+    
+    // 初期メッセージ
+    addMessage('system', 'チャットを開始するのだ！');
+</script>
+ 

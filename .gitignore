@@ -1,0 +1,12 @@
+*.7z
+*.7z.*
+*.wav
+*.log
+coeiroink_env/
+linux-nvidia/
+nvidia-acknowledgements/
+__pycache__/
+.DS_Store
+.vscode-server/
+.cache/
+local_temp_response.wav
